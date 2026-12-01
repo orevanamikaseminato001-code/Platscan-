@@ -1,0 +1,47 @@
+name: Build PlateScan APK
+
+on:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Unpack the project zip
+        run: |
+          if [ -f PlateScan-source.zip ]; then unzip -o PlateScan-source.zip; fi
+          ls -la
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+
+      - name: Build the APK
+        run: |
+          cd PlateScan-app
+          gradle assembleDebug --no-daemon
+          cp app/build/outputs/apk/debug/app-debug.apk ../PlateScan.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PlateScan-apk
+          path: PlateScan.apk
+
+      - name: Publish the APK as a download
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "build-${{ github.run_number }}" PlateScan.apk \
+            --title "PlateScan build ${{ github.run_number }}" \
+            --notes "Tap PlateScan.apk below to download it, then open it on your phone to install."
